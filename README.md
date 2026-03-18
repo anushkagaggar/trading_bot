@@ -93,15 +93,15 @@ python cli.py \
   --price 86000
 ```
 
-### ▶️ Place a STOP_MARKET BUY order (bonus order type)
+### ▶️ Place a second LIMIT BUY order (different symbol)
 
 ```bash
 python cli.py \
   --symbol ETHUSDT \
   --side BUY \
-  --type STOP_MARKET \
-  --quantity 0.01 \
-  --stop-price 2050
+  --type LIMIT \
+  --quantity 0.05 \
+  --price 1800
 ```
 
 ### ▶️ Passing credentials inline (instead of env vars)
@@ -133,7 +133,6 @@ python cli.py --log-level DEBUG --symbol BTCUSDT --side BUY --type MARKET --quan
 | `--type` | ✅ | `MARKET`, `LIMIT`, or `STOP_MARKET` |
 | `--quantity` | ✅ | Order quantity (positive decimal) |
 | `--price` | For LIMIT | Limit price |
-| `--stop-price` | For STOP_MARKET | Stop trigger price |
 | `--time-in-force` | No | `GTC` (default), `IOC`, `FOK` |
 | `--api-key` | No* | Binance API key (*or env var) |
 | `--api-secret` | No* | Binance API secret (*or env var) |
@@ -197,7 +196,8 @@ python cli.py --log-level DEBUG --symbol BTCUSDT --side BUY --type MARKET --quan
 2. **Quantity precision** – Binance enforces symbol-specific lot sizes. If you get a `-1111` error, adjust your quantity to match the symbol's step size (e.g. `0.001` for BTCUSDT).
 3. **Price precision** – Similarly, prices must respect tick size rules. Check `GET /fapi/v1/exchangeInfo` for details.
 4. **Futures position mode** – The bot uses the default `BOTH` (one-way) position mode. Hedge mode is not supported.
-5. **Dependencies** – Only `requests` is required (standard library otherwise).
+5. **Dependencies** – Only `requests` and `python-dotenv` are required.
+6. **Conditional order types** (STOP_MARKET, TAKE_PROFIT_MARKET, TRAILING_STOP_MARKET) require Binance's Algo Order API (`/fapi/v1/order/algo`), which is unavailable on the Futures Testnet standard endpoint. Only MARKET and LIMIT are supported here.
 
 ---
 
@@ -219,4 +219,5 @@ python cli.py --log-level DEBUG --symbol BTCUSDT --side BUY --type MARKET --quan
 
 ```
 requests>=2.31.0
+python-dotenv>=1.0.0
 ```
