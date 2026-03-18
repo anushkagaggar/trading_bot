@@ -1,7 +1,7 @@
 # 📈 Binance Futures Testnet Trading Bot
 
 A clean, structured Python CLI application for placing orders on the **Binance Futures Testnet (USDT-M)**.  
-Supports Market, Limit, and Stop-Market orders with full input validation, structured logging, and proper error handling.
+Supports Market and Limit orders with full input validation, structured logging, and proper error handling.
 
 ---
 
@@ -18,6 +18,8 @@ trading_bot/
 ├── cli.py                   # CLI entry point (argparse)
 ├── logs/
 │   └── trading_bot.log      # Auto-created on first run
+├── .env                     # Your API credentials (never commit this)
+├── .gitignore
 ├── README.md
 └── requirements.txt
 ```
@@ -36,8 +38,13 @@ cd trading_bot
 ### 2. Create a virtual environment
 
 ```bash
+# Windows
+python -m venv .venv
+.venv\Scripts\activate
+
+# macOS / Linux
 python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 ```
 
 ### 3. Install dependencies
@@ -53,14 +60,14 @@ pip install -r requirements.txt
 3. Click **API Key** → generate a new key pair
 4. Copy your **API Key** and **Secret Key**
 
-### 5. Set credentials (recommended: environment variables)
+### 5. Create a `.env` file in the project root
 
-```bash
-export BINANCE_API_KEY="your_api_key_here"
-export BINANCE_API_SECRET="your_api_secret_here"
+```
+BINANCE_API_KEY=your_api_key_here
+BINANCE_API_SECRET=your_api_secret_here
 ```
 
-Or pass them as flags (see examples below).
+> ⚠️ Never commit this file. It is already listed in `.gitignore`.
 
 ---
 
@@ -69,42 +76,54 @@ Or pass them as flags (see examples below).
 ### Basic syntax
 
 ```bash
-python cli.py [credentials] --symbol SYMBOL --side BUY|SELL --type TYPE --quantity QTY [options]
+python cli.py --symbol SYMBOL --side BUY|SELL --type TYPE --quantity QTY [--price PRICE]
 ```
 
-### ▶️ Place a MARKET BUY order
+> Credentials are loaded automatically from your `.env` file.
+
+---
+
+### ▶️ 1. MARKET BUY
+
+Places a market order that fills immediately at the current testnet price.
 
 ```bash
-python cli.py \
-  --symbol BTCUSDT \
-  --side BUY \
-  --type MARKET \
-  --quantity 0.001
+python cli.py --symbol BTCUSDT --side BUY --type MARKET --quantity 0.002
 ```
 
-### ▶️ Place a LIMIT SELL order
+---
+
+### ▶️ 2. MARKET SELL
 
 ```bash
-python cli.py \
-  --symbol BTCUSDT \
-  --side SELL \
-  --type LIMIT \
-  --quantity 0.001 \
-  --price 86000
+python cli.py --symbol BTCUSDT --side SELL --type MARKET --quantity 0.002
 ```
 
-### ▶️ Place a second LIMIT BUY order (different symbol)
+---
+
+### ▶️ 3. LIMIT BUY
+
+Places a buy order at a specific price. The price must be **below** the current market price so it sits in the order book.
+
+> ⚠️ **Testnet note:** The testnet enforces a maximum LIMIT price cap (e.g. ~$75,000 for BTCUSDT). Always set your LIMIT BUY price below the current testnet market price to avoid a `-4016` error.
 
 ```bash
-python cli.py \
-  --symbol ETHUSDT \
-  --side BUY \
-  --type LIMIT \
-  --quantity 0.05 \
-  --price 1800
+python cli.py --symbol BTCUSDT --side BUY --type LIMIT --quantity 0.002 --price 74000
 ```
 
-### ▶️ Passing credentials inline (instead of env vars)
+---
+
+### ▶️ 4. LIMIT SELL
+
+Places a sell order at a specific price. Set the price **above** the current market price so it sits as `NEW` in the order book.
+
+```bash
+python cli.py --symbol BTCUSDT --side SELL --type LIMIT --quantity 0.002 --price 90000
+```
+
+---
+
+### ▶️ 5. Passing credentials inline (alternative to .env)
 
 ```bash
 python cli.py \
@@ -113,13 +132,17 @@ python cli.py \
   --symbol BTCUSDT \
   --side BUY \
   --type MARKET \
-  --quantity 0.001
+  --quantity 0.002
 ```
 
-### ▶️ Enable verbose (DEBUG) logging to console
+---
+
+### ▶️ 6. Enable verbose DEBUG logging
+
+Shows full API request and response details in the console.
 
 ```bash
-python cli.py --log-level DEBUG --symbol BTCUSDT --side BUY --type MARKET --quantity 0.001
+python cli.py --log-level DEBUG --symbol BTCUSDT --side BUY --type MARKET --quantity 0.002
 ```
 
 ---
@@ -130,51 +153,63 @@ python cli.py --log-level DEBUG --symbol BTCUSDT --side BUY --type MARKET --quan
 |------|----------|-------------|
 | `--symbol` | ✅ | Trading pair (e.g. `BTCUSDT`, `ETHUSDT`) |
 | `--side` | ✅ | `BUY` or `SELL` |
-| `--type` | ✅ | `MARKET`, `LIMIT`, or `STOP_MARKET` |
-| `--quantity` | ✅ | Order quantity (positive decimal) |
-| `--price` | For LIMIT | Limit price |
-| `--time-in-force` | No | `GTC` (default), `IOC`, `FOK` |
-| `--api-key` | No* | Binance API key (*or env var) |
-| `--api-secret` | No* | Binance API secret (*or env var) |
+| `--type` | ✅ | `MARKET` or `LIMIT` |
+| `--quantity` | ✅ | Order quantity — must be > 0 and meet Binance's minimum notional ($100) |
+| `--price` | For LIMIT only | Limit price (not needed for MARKET) |
+| `--time-in-force` | No | `GTC` (default), `IOC`, `FOK` — applies to LIMIT orders only |
+| `--api-key` | No* | Binance API key (*uses `.env` by default) |
+| `--api-secret` | No* | Binance API secret (*uses `.env` by default) |
 | `--log-level` | No | `DEBUG`, `INFO` (default), `WARNING`, `ERROR` |
+
+---
+
+## ⚠️ Common Errors & Fixes
+
+| Error Code | Message | Fix |
+|------------|---------|-----|
+| `-4164` | Order's notional must be ≥ 100 | Increase quantity (e.g. `0.002` for BTCUSDT) |
+| `-4016` | Limit price can't be higher than X | Set LIMIT BUY price below the cap shown in the error |
+| `-1111` | Precision is over the maximum | Round quantity to 3 decimal places for BTCUSDT |
+| `-2014` | API key format invalid | Check your `.env` file for typos |
+| `-1021` | Timestamp out of range | Sync your system clock |
 
 ---
 
 ## 📊 Sample Output
 
 ```
-────────────────────────────────────────────────────────────
-  📋  ORDER REQUEST SUMMARY
-────────────────────────────────────────────────────────────
-  Symbol     : BTCUSDT
-  Side       : BUY
-  Type       : MARKET
-  Quantity   : 0.001
-────────────────────────────────────────────────────────────
-────────────────────────────────────────────────────────────
-  📊  ORDER RESPONSE
-────────────────────────────────────────────────────────────
-  ✅  Order placed successfully
-     Order ID       : 4751829301
-     Client OID     : web_a2b3c4d5e6f7g8h9
-     Symbol         : BTCUSDT
-     Side           : BUY
-     Type           : MARKET
-     Status         : FILLED
-     Orig Qty       : 0.001
-     Executed Qty   : 0.001
-     Avg Fill Price : 84312.50
-────────────────────────────────────────────────────────────
+2026-03-19 00:18:00 | INFO | cli | ============================================================
+2026-03-19 00:18:00 | INFO | cli | ORDER REQUEST SUMMARY
+2026-03-19 00:18:00 | INFO | cli | ============================================================
+2026-03-19 00:18:00 | INFO | cli |   Symbol     : BTCUSDT
+2026-03-19 00:18:00 | INFO | cli |   Side       : BUY
+2026-03-19 00:18:00 | INFO | cli |   Type       : MARKET
+2026-03-19 00:18:00 | INFO | cli |   Quantity   : 0.002
+2026-03-19 00:18:00 | INFO | cli | ============================================================
+2026-03-19 00:18:00 | INFO | bot.orders | Placing MARKET BUY order | symbol=BTCUSDT qty=0.002
+2026-03-19 00:18:01 | INFO | bot.orders | MARKET order placed | orderId=12860340871 status=NEW executedQty=0.000 avgPrice=0.00
+2026-03-19 00:18:01 | INFO | cli | ============================================================
+2026-03-19 00:18:01 | INFO | cli | ORDER RESPONSE
+2026-03-19 00:18:01 | INFO | cli | ============================================================
+2026-03-19 00:18:01 | INFO | cli |   ✅  Order placed successfully
+2026-03-19 00:18:01 | INFO | cli |      Order ID       : 12860340871
+2026-03-19 00:18:01 | INFO | cli |      Symbol         : BTCUSDT
+2026-03-19 00:18:01 | INFO | cli |      Side           : BUY
+2026-03-19 00:18:01 | INFO | cli |      Status         : NEW
+2026-03-19 00:18:01 | INFO | cli |      Orig Qty       : 0.002
+2026-03-19 00:18:01 | INFO | cli |      Executed Qty   : 0.000
+2026-03-19 00:18:01 | INFO | cli | ============================================================
 ```
 
 ---
 
 ## 📝 Logging
 
-- Logs are written to `logs/trading_bot.log` automatically on first run.
-- The file rotates at 5 MB with up to 3 backups.
+- All logs are written to `logs/trading_bot.log` automatically on first run.
+- The file rotates at 5 MB with up to 3 backups kept.
 - Console output respects `--log-level` (default: `INFO`).
-- The file always captures `DEBUG`-level entries (full request/response details).
+- The log file always captures `DEBUG`-level entries including full API request params and response bodies.
+- API signatures are **never logged** for security.
 
 ---
 
@@ -182,22 +217,23 @@ python cli.py --log-level DEBUG --symbol BTCUSDT --side BUY --type MARKET --quan
 
 | Layer | File | Responsibility |
 |-------|------|----------------|
-| CLI | `cli.py` | Argument parsing, user I/O, orchestration |
-| Orders | `bot/orders.py` | Order type logic, result formatting |
-| Client | `bot/client.py` | HTTP calls, HMAC signing, error handling |
-| Validators | `bot/validators.py` | Input sanitisation, type coercion |
-| Logging | `bot/logging_config.py` | Dual-handler logging setup |
+| CLI | `cli.py` | Argument parsing, input orchestration, logging output |
+| Orders | `bot/orders.py` | Order type logic, `OrderResult` dataclass |
+| Client | `bot/client.py` | HTTP calls, HMAC-SHA256 signing, error handling |
+| Validators | `bot/validators.py` | Input sanitisation and type coercion |
+| Logging | `bot/logging_config.py` | Rotating file + console dual-handler setup |
 
 ---
 
 ## ⚠️ Assumptions & Notes
 
-1. **Testnet only** – The base URL is hardcoded to `https://testnet.binancefuture.com`. Do **not** use real API credentials.
-2. **Quantity precision** – Binance enforces symbol-specific lot sizes. If you get a `-1111` error, adjust your quantity to match the symbol's step size (e.g. `0.001` for BTCUSDT).
-3. **Price precision** – Similarly, prices must respect tick size rules. Check `GET /fapi/v1/exchangeInfo` for details.
-4. **Futures position mode** – The bot uses the default `BOTH` (one-way) position mode. Hedge mode is not supported.
-5. **Dependencies** – Only `requests` and `python-dotenv` are required.
-6. **Conditional order types** (STOP_MARKET, TAKE_PROFIT_MARKET, TRAILING_STOP_MARKET) require Binance's Algo Order API (`/fapi/v1/order/algo`), which is unavailable on the Futures Testnet standard endpoint. Only MARKET and LIMIT are supported here.
+1. **Testnet only** – Base URL is hardcoded to `https://testnet.binancefuture.com`. Do **not** use real API credentials.
+2. **Minimum notional** – Each order must be worth at least **$100**. Use `0.002` BTC or more.
+3. **LIMIT BUY price cap** – The testnet enforces a maximum price for LIMIT BUY orders (visible in the `-4016` error). Always set your price below that cap.
+4. **LIMIT SELL price** – Set above the current market price so the order rests as `NEW` in the book.
+5. **Quantity precision** – BTCUSDT supports up to 3 decimal places (e.g. `0.002`).
+6. **Position mode** – Uses default one-way (`BOTH`) position mode. Hedge mode is not supported.
+7. **Conditional order types** – STOP_MARKET, TAKE_PROFIT_MARKET, and TRAILING_STOP_MARKET require Binance's Algo Order API (`/fapi/v1/order/algo`), which is unavailable on the Futures Testnet standard endpoint. Only MARKET and LIMIT are supported.
 
 ---
 
@@ -206,12 +242,12 @@ python cli.py --log-level DEBUG --symbol BTCUSDT --side BUY --type MARKET --quan
 | Scenario | Behaviour |
 |----------|-----------|
 | Missing required flag | `argparse` error with usage hint |
-| Invalid symbol/side/type | Validation error message, exit code 1 |
-| Negative or zero quantity | Validation error message, exit code 1 |
-| Missing price for LIMIT | Validation error message, exit code 1 |
-| Binance API error (e.g. -1111) | Error logged + printed, exit code 1 |
-| Network timeout / connection error | Exception logged + printed, exit code 1 |
-| Invalid API credentials | Binance returns -2014/-1002, handled gracefully |
+| Invalid symbol / side / type | Validation error logged, exit code 1 |
+| Negative or zero quantity | Validation error logged, exit code 1 |
+| Missing price for LIMIT | Validation error logged, exit code 1 |
+| Binance API error (4xx) | Error code + message logged, exit code 1 |
+| Network timeout / failure | Exception logged with URL, exit code 1 |
+| Invalid API credentials | Binance `-2014`/`-1002` caught and logged gracefully |
 
 ---
 
