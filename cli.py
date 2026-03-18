@@ -10,8 +10,7 @@ Usage examples:
   python cli.py --symbol BTCUSDT --side SELL --type LIMIT --quantity 0.002 --price 90000
 
   # Credentials from environment variables (recommended):
-  #   Set BINANCE_API_KEY and BINANCE_API_SECRET in your .env file
-  #   or export them in your shell before running.
+  #   Store BINANCE_API_KEY and BINANCE_API_SECRET in a .env file in project root.
 """
 
 from __future__ import annotations
@@ -40,32 +39,31 @@ from bot.validators import (
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _separator(char: str = "─", width: int = 60) -> str:
-    return char * width
-
-
-def _print_request_summary(args: argparse.Namespace) -> None:
-    print(_separator())
-    print("  📋  ORDER REQUEST SUMMARY")
-    print(_separator())
-    print(f"  Symbol     : {args.symbol}")
-    print(f"  Side       : {args.side}")
-    print(f"  Type       : {args.type}")
-    print(f"  Quantity   : {args.quantity}")
+def _log_request_summary(args: argparse.Namespace, logger) -> None:
+    logger.info("=" * 60)
+    logger.info("ORDER REQUEST SUMMARY")
+    logger.info("=" * 60)
+    logger.info("  Symbol     : %s", args.symbol)
+    logger.info("  Side       : %s", args.side)
+    logger.info("  Type       : %s", args.type)
+    logger.info("  Quantity   : %s", args.quantity)
     if args.price:
-        print(f"  Price      : {args.price}")
+        logger.info("  Price      : %s", args.price)
     if args.type == "LIMIT":
-        print(f"  TIF        : {args.time_in_force}")
-    print(_separator())
+        logger.info("  TIF        : %s", args.time_in_force)
+    logger.info("=" * 60)
 
 
-def _print_result(result) -> None:
-    print(_separator())
-    print("  📊  ORDER RESPONSE")
-    print(_separator())
+def _log_result(result, logger) -> None:
+    logger.info("=" * 60)
+    logger.info("ORDER RESPONSE")
+    logger.info("=" * 60)
     for line in result.summary_lines():
-        print(f"  {line}")
-    print(_separator())
+        if result.success:
+            logger.info("  %s", line)
+        else:
+            logger.error("  %s", line)
+    logger.info("=" * 60)
 
 
 # ---------------------------------------------------------------------------
@@ -155,39 +153,38 @@ def main() -> int:
 
     # --- Validate credentials ---
     if not args.api_key or not args.api_secret:
-        parser.error(
-            "API credentials are required. Provide --api-key / --api-secret "
-            "or set BINANCE_API_KEY / BINANCE_API_SECRET in your .env file."
+        logger.error(
+            "API credentials missing. Set BINANCE_API_KEY / BINANCE_API_SECRET "
+            "in .env or pass --api-key / --api-secret flags."
         )
+        return 1
 
     # --- Validate inputs ---
     try:
-        symbol   = validate_symbol(args.symbol)
-        side     = validate_side(args.side)
+        symbol     = validate_symbol(args.symbol)
+        side       = validate_side(args.side)
         order_type = validate_order_type(args.type)
-        quantity = validate_quantity(args.quantity)
-        price    = validate_price(args.price, order_type)
+        quantity   = validate_quantity(args.quantity)
+        price      = validate_price(args.price, order_type)
     except ValueError as exc:
-        logger.error("Input validation error: %s", exc)
-        print(f"\n  ⚠️  Validation Error: {exc}\n", file=sys.stderr)
+        logger.error("Input validation failed: %s", exc)
         return 1
 
-    # Normalise args so summary printer is accurate
+    # Normalise args so summary logger is accurate
     args.symbol   = symbol
     args.side     = side
     args.type     = order_type
     args.quantity = quantity
     args.price    = price
 
-    # --- Print request summary ---
-    _print_request_summary(args)
+    # --- Log request summary ---
+    _log_request_summary(args, logger)
 
     # --- Build client ---
     try:
         client = BinanceClient(args.api_key, args.api_secret)
     except ValueError as exc:
-        logger.error("Client init error: %s", exc)
-        print(f"\n  ⚠️  Client Error: {exc}\n", file=sys.stderr)
+        logger.error("Failed to initialise Binance client: %s", exc)
         return 1
 
     # --- Dispatch order ---
@@ -205,8 +202,8 @@ def main() -> int:
             args.time_in_force,
         )
 
-    # --- Print result ---
-    _print_result(result)
+    # --- Log result ---
+    _log_result(result, logger)
 
     if result.success:
         logger.info(
